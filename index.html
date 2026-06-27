@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Media Gallery</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #ffffff;
+            --text-muted: #aaaaaa;
+            --accent-color: #e50914;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            padding-bottom: 60px;
+        }
+
+        header {
+            position: sticky;
+            top: 0;
+            background-color: rgba(18, 18, 18, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 15px;
+            z-index: 100;
+            border-bottom: 1px solid #222;
+        }
+
+        h1 {
+            margin: 0 0 15px 0;
+            font-size: 1.4rem;
+            font-weight: bold;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            white-space: nowrap;
+            padding-bottom: 5px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .tabs::-webkit-scrollbar { display: none; }
+
+        .tab {
+            background-color: #2a2a2a;
+            color: var(--text-muted);
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .tab.active {
+            background-color: var(--text-color);
+            color: var(--bg-color);
+        }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            padding: 15px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            cursor: pointer;
+        }
+
+        .card-cover {
+            width: 100%;
+            aspect-ratio: 2 / 3;
+            background-color: #333;
+            position: relative;
+        }
+
+        .card-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .status-badge {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background-color: rgba(0, 0, 0, 0.75);
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            backdrop-filter: blur(4px);
+        }
+
+        .card-info {
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+        }
+
+        .card-title {
+            font-size: 0.9rem;
+            font-weight: bold;
+            margin: 0 0 6px 0;
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .card-meta {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .rating { color: #ffb400; font-weight: bold; }
+
+        /* ローディングアニメーション */
+        .loading {
+            grid-column: span 2;
+            text-align: center;
+            padding: 50px var(--text-muted);
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* モーダル */
+        .modal {
+            position: fixed;
+            bottom: -100%;
+            left: 0;
+            width: 100%;
+            height: 85vh;
+            background-color: var(--card-bg);
+            border-radius: 20px 20px 0 0;
+            z-index: 1000;
+            transition: bottom 0.3s ease;
+            box-shadow: 0 -5px 25px rgba(0,0,0,0.5);
+            overflow-y: auto;
+        }
+
+        .modal.open { bottom: 0; }
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            z-index: 999; display: none;
+        }
+        .modal-overlay.open { display: block; }
+        .modal-content { padding: 24px; padding-bottom: 80px; }
+        .modal-handle { width: 40px; height: 5px; background-color: #444; border-radius: 3px; margin: 0 auto 20px auto; }
+        .modal-content p { margin: 12px 0; font-size: 0.95rem; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>MY MEDIA GALLERY</h1>
+        <div class="tabs" id="tab-container">
+            <button class="tab active" onclick="filterStatus('すべて')">すべて</button>
+            <button class="tab" onclick="filterStatus('視聴中')">視聴中</button>
+            <button class="tab" onclick="filterStatus('完結')">完結</button>
+            <button class="tab" onclick="filterStatus('未着手')">未着手</button>
+        </div>
+    </header>
+
+    <main class="gallery" id="gallery-grid">
+        <div class="loading">Notionからデータを読み込み中...</div>
+    </main>
+
+    <div class="modal-overlay" id="overlay" onclick="closeModal()"></div>
+
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <div class="modal-handle"></div>
+            <h2 id="modal-title" style="margin-top: 0; font-size: 1.3rem;">作品名</h2>
+            <hr style="border-color: #333; margin: 15px 0;">
+            <p><strong>視聴状況:</strong> <span id="modal-status"></span></p>
+            <p><strong>評価:</strong> <span id="modal-rating" class="rating"></span></p>
+            <p><strong>放送年:</strong> <span id="modal-year"></span></p>
+            <p><strong>話数:</strong> <span id="modal-episodes"></span></p>
+            <p><strong>ジャンル:</strong> <span id="modal-genre"></span></p>
+            <p><strong>制作会社:</strong> <span id="modal-studio"></span></p>
+            <p style="margin-top: 20px;"><strong>メモ:</strong></p>
+            <p id="modal-memo" style="background: #252525; padding: 15px; border-radius: 8px; color: var(--text-muted); white-space: pre-wrap;"></p>
+        </div>
+    </div>
+
+    <script>
+        // ====== 【重要】ここにあなたのGASのウェブアプリURLを貼り付けてください ======
+        const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw485GykQ2ngEiKgsVU_sTX-lPRiC48l7bSuScQxEKrtPf2cP3DfpU73burmEf6B3AR/exec";
+        // ======================================================================
+
+        let allData = [];
+
+        // ページが開いたら自動でGASからデータを取得
+        window.addEventListener('DOMContentLoaded', () => {
+            if(GAS_WEB_APP_URL.includes("ここにGAS")) {
+                document.getElementById('gallery-grid').innerHTML = '<div class="loading" style="color:#ff4a4a;">GASのURLを設定してください</div>';
+                return;
+            }
+            
+            fetch(GAS_WEB_APP_URL)
+                .then(response => response.json())
+                .then(data => {
+                    allData = data;
+                    renderGallery(allData);
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    document.getElementById('gallery-grid').innerHTML = '<div class="loading" style="color:#ff4a4a;">データの読み込みに失敗しました</div>';
+                });
+        });
+
+        // ギャラリーを描画する関数
+        function renderGallery(data) {
+            const grid = document.getElementById('gallery-grid');
+            grid.innerHTML = '';
+
+            if (data.length === 0) {
+                grid.innerHTML = '<div class="loading">作品が見つかりませんでした</div>';
+                return;
+            }
+
+            data.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                // タップしたら詳細モーダルを開く
+                card.onclick = () => openModal(item);
+
+                // 視聴状況によってバッジの色を変える
+                let badgeColor = '#aaaaaa';
+                if (item.status === '視聴中') badgeColor = '#4caf50';
+                if (item.status === '完結') badgeColor = '#2196f3';
+
+                card.innerHTML = `
+                    <div class="card-cover">
+                        <span class="status-badge" style="color: ${badgeColor};">${item.status}</span>
+                        <img src="${item.cover}" alt="cover" onerror="this.src='https://images.unsplash.com/photo-1578632767115-351597cf2477?w=400'">
+                    </div>
+                    <div class="card-info">
+                        <p class="card-title">${item.title}</p>
+                        <div class="card-meta">
+                            <span>${item.year}</span>
+                            <span class="rating">${item.rating}</span>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // タブ切り替えでの絞り込み
+        function filterStatus(status) {
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => tab.classList.remove('active'));
+            event.target.classList.add('active');
+
+            if (status === 'すべて') {
+                renderGallery(allData);
+            } else {
+                const filtered = allData.filter(item => item.status === status);
+                renderGallery(filtered);
+            }
+        }
+
+        // 詳細画面を開く
+        function openModal(item) {
+            document.getElementById('modal-title').innerText = item.title;
+            document.getElementById('modal-status').innerText = item.status;
+            document.getElementById('modal-rating').innerText = item.rating;
+            document.getElementById('modal-year').innerText = item.year;
+            document.getElementById('modal-episodes').innerText = item.episodes;
+            document.getElementById('modal-genre').innerText = item.genre;
+            document.getElementById('modal-studio').innerText = item.studio;
+            document.getElementById('modal-memo').innerText = item.memo;
+
+            document.getElementById('modal').classList.add('open');
+            document.getElementById('overlay').classList.add('open');
+        }
+
+        // 詳細画面を閉じる
+        function closeModal() {
+            document.getElementById('modal').classList.remove('open');
+            document.getElementById('overlay').classList.remove('open');
+        }
+    </script>
+</body>
+</html>
